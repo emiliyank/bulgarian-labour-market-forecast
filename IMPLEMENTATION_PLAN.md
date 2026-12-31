@@ -6,6 +6,8 @@
 
 **How to use this file:** work through the phases in order. Tick a box (`[x]`) only when the task is done and its check passes. Each phase ends with a **Done when** gate.
 
+This file is the v1 roadmap and scope. Remaining phases are delivered with [GitHub Spec Kit](https://speckit.org): specify, plan, tasks, implement, then converge. See **Spec Kit** below.
+
 ## Progress
 
 - [x] Phase 0: Scope decisions
@@ -39,6 +41,56 @@
 7. Use type hints and add tests for every calculation. Run `ruff check` and `pytest` before ticking a box.
 8. Code and comments in English, site text in Bulgarian.
 9. Never show a forecast number on the site without its range.
+10. Follow `.specify/memory/constitution.md`. Deliver each remaining phase with Spec Kit before writing implementation code.
+
+---
+
+## Spec Kit
+
+This project uses GitHub Spec Kit with the Cursor integration (`cursor-agent`). Spec Kit keeps intent ahead of code: each phase gets a specification, a technical plan, and a task list before implementation.
+
+**Already done**
+- Specify CLI installed (`specify version`)
+- Project initialized in this repository with `specify init --here --force --non-interactive --integration cursor-agent --script py`
+- Cursor skills installed under `.cursor/skills/speckit-*/`
+- Constitution ratified at `.specify/memory/constitution.md` from the rules in this file
+
+**How to run a phase**
+
+Invoke these skills in Cursor chat, one at a time, and review each artifact before the next step:
+
+1. `/speckit-specify` — what to build and why, using the current phase in this file as the source of scope
+2. `/speckit-clarify` — resolve underspecified behaviour
+3. `/speckit-plan` — technical design against the stack in this file
+4. `/speckit-checklist` — requirements-quality review
+5. `/speckit-tasks` — dependency-ordered task list
+6. `/speckit-analyze` — consistency check across spec, plan, and tasks
+7. `/speckit-implement` — execute the tasks
+8. `/speckit-converge` — find remaining gaps; repeat implement and converge until done
+
+Use `/speckit-constitution` only to amend the constitution. Do not start `/speckit-implement` until the spec, plan, and tasks for that phase exist.
+
+**v1 features**
+
+One Spec Kit feature per remaining phase. Keep each feature inside that phase's gate.
+
+| Feature | Phase | First skill prompt should cover |
+|---|---|---|
+| `001-project-setup` | 1.1 | `uv` project, folder structure, ruff, pytest, config loader, CLI skeleton |
+| `002-data-pipeline` | 1.2–1.5 | Eurostat download and parse, Cedefop extract, occupation reference, processing |
+| `003-models-backtest` | 2 | Share models, rolling backtest, model choice |
+| `004-forecast-index` | 3 | Employment forecast, 80% ranges, shortage index, confidence, JSON export |
+| `005-public-site` | 4 | Next.js static site, Bulgarian copy, methodology, release |
+
+Start the next unfinished phase with `/speckit-specify` and a description taken from that phase. Do not specify all of v1 as one feature.
+
+**Where Spec Kit files live**
+
+- `.specify/` — templates, scripts, constitution, Cursor integration metadata
+- `.cursor/skills/speckit-*/` — Cursor skills for the commands above
+- `specs/<feature>/` — `spec.md`, `plan.md`, `tasks.md`, and related artifacts for each feature
+
+Commit `.specify/`, `.cursor/skills/`, and `specs/`. `.specify/feature.json` is local state and is already ignored.
 
 ---
 
@@ -51,6 +103,7 @@
 | Exploration | Jupyter, matplotlib |
 | Site | Next.js static export, TypeScript |
 | Exchange format | Versioned JSON from the pipeline, read by the site at build time |
+| Spec-driven workflow | GitHub Spec Kit, Cursor skills (`/speckit-*`) |
 
 ## Repository structure
 
@@ -60,6 +113,9 @@ labour-market-forecast/
 ├── README.md
 ├── config.yaml
 ├── pyproject.toml
+├── .specify/           # Spec Kit templates, scripts, constitution
+├── .cursor/skills/     # Spec Kit skills for Cursor
+├── specs/              # one folder per Spec Kit feature
 ├── data/
 │   ├── raw/            # untouched downloads
 │   ├── reference/      # occupations.csv, written by hand
@@ -85,11 +141,19 @@ labour-market-forecast/
 
 ## Phase 1: Data (week 1, 8 h)
 
+Deliver 1.2–1.5 as Spec Kit feature `002-data-pipeline`, after `001-project-setup` is done.
+
 ### 1.1 Project setup
-- [ ] Create the repository, `uv` project and folder structure
+- [x] Create the repository
+- [x] Add `.gitignore`, including `data/raw/cedefop/`
+- [x] Initialize Spec Kit with the Cursor integration
+- [x] Ratify `.specify/memory/constitution.md` from the rules in this file
+- [ ] Create the `uv` project and folder structure
 - [ ] Configure ruff and pytest
 - [ ] Add a typed loader for `config.yaml`
 - [ ] Add the CLI skeleton
+
+Deliver the remaining 1.1 work as Spec Kit feature `001-project-setup`.
 
 ### 1.2 Eurostat employment
 Source: table `lfsa_egai2d`, annual, thousands of persons.
@@ -112,9 +176,9 @@ Request steps, terms of use and the list of files are in **Appendix B**.
 **Get and protect the data**
 - [x] Submit the request form
 - [x] Receive the ZIP archive (20 Excel files and the PDF documentation)
-- [ ] Add `data/raw/cedefop/` to `.gitignore` **before** saving anything there (redistribution is not allowed)
-- [ ] Unzip into `data/raw/cedefop/` and keep the original file names
-- [ ] Confirm with `git status` that no Cedefop file is tracked
+- [x] Add `data/raw/cedefop/` to `.gitignore` **before** saving anything there (redistribution is not allowed)
+- [x] Unzip into `data/raw/cedefop/` and keep the original file names
+- [x] Confirm with `git status` that no Cedefop file is tracked
 
 **Inspect the files**
 - [ ] List sheets, columns, years and country labels for each file in `README.md`
@@ -163,6 +227,8 @@ Request steps, terms of use and the list of files are in **Appendix B**.
 
 ## Phase 2: Models and backtest (week 2, 8 h)
 
+Deliver this phase as Spec Kit feature `003-models-backtest`.
+
 ### Method
 Forecast each occupation's **share** of employment, then multiply by a separate total. Breaks from survey changes are likely to distort totals more than shares; task 2.3 tests this assumption.
 
@@ -202,6 +268,8 @@ Forecast each occupation's **share** of employment, then multiply by a separate 
 ---
 
 ## Phase 3: Forecast and shortage index (week 3, 8 h)
+
+Deliver this phase as Spec Kit feature `004-forecast-index`.
 
 ### 3.1 Employment forecast
 - [ ] Forecast shares for 2026 to 2035
@@ -282,6 +350,8 @@ One file, `data/output/forecast_v1.json`. The values below only show the structu
 ---
 
 ## Phase 4: Public site (week 4, 8 h)
+
+Deliver this phase as Spec Kit feature `005-public-site`.
 
 ### 4.1 Pages
 - [ ] Set up Next.js with static export and types that match the JSON

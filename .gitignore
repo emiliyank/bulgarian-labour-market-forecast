@@ -66,3 +66,8 @@ ehthumbs.db
 *.swp
 *.swo
 *~
+
+# Cursor: keep Spec Kit skills, ignore local agent state and credentials
+.cursor/*
+!.cursor/skills/
+!.cursor/skills/**
