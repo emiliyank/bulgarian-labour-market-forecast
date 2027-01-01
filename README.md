@@ -62,6 +62,17 @@ uv run lmf process
 
 `process` reads the saved Eurostat and CLSSI files, the local Cedefop workbooks, and `data/reference/occupations.csv`. It writes separate Eurostat and Cedefop tables, shares for complete Eurostat years, and exploration notes. Missing published Eurostat cells stay null and are logged. Raw files stay unchanged.
 
+## Models and backtest
+
+These notes are for the maintainer. Run the command from the repository root after `process` has written official `data/processed/employment.parquet`. `backtest` does not need the private Cedefop files.
+
+```powershell
+uv run lmf backtest
+```
+
+`backtest` reads official Eurostat employment and writes two derived share histories. Track A uses the 39 groups other than `OC63`. Track B keeps all 40 groups and fills each missing `OC63` year by copying the previous Track B `OC63` value, including a previously filled year. Every filled Track B cell is flagged and names the published source year. Official missing `OC63` values stay empty in `employment.parquet`. Filled Track B values are not written to `data/raw/` or to the official table.
+
+The command then runs `naive`, `linear_trend`, `damped_trend`, and `average` on both tracks for origins 2016–2024 and horizons 1–5. Track A scores a target year when the 39 groups have published actuals. Track B scores a target year only when all 40 groups have official published actuals. Filled Track B actuals are not scored. A track with scored cases in horizons 3–5 receives one chosen model. A track with no such cases records a stop and leaves that track's chosen-model setting empty.
 
 ## Cedefop file inspection
 
@@ -110,4 +121,30 @@ The public CLSSI workbook has one sheet per country, including `BG`. The Bulgari
 
 The current Bulgaria sheet has 38 occupation rows. `OC63` and `OC95` are absent. Those scores are not invented.
 
+<!-- lmf-model-choice-start -->
+# Model choice
 
+Track A decision: average
+Track B decision: recorded stop
+Same model: The tracks cannot be compared as choosing the same model because at least one track stopped.
+Selection window: mean MASE on horizons 3 to 5.
+
+## Reasons
+
+Track A chose average because it had the lowest mean MASE on horizons 3 to 5 and strictly beat naive. Ties among non-naive models keep the simpler name in the configured order.
+
+Track B model choice stopped because horizons 3 to 5 had no scored cases.
+
+## Break-year sensitivity
+
+Track A break-year sensitivity stopped because too few scored horizons 3 to 5 cases remained.
+
+Track B break-year sensitivity stopped because too few scored horizons 3 to 5 cases remained.
+
+## Jump check
+
+- 2019: total jump 0.0343; Track A share jump 0.0547 (shares larger or equal); Track B share jump 0.0542 (shares larger or equal).
+- 2021: total jump 0.0185; Track A share jump 0.0692 (shares larger or equal); Track B share jump 0.0679 (shares larger or equal).
+- 2024: total jump 0.0005; Track A share jump 0.1023 (shares larger or equal); Track B share jump 0.0997 (shares larger or equal).
+The jump check records whether year-to-year jumps at break years are larger in national totals than in shares.
+<!-- lmf-model-choice-end -->

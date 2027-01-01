@@ -32,8 +32,26 @@ REQUIRED_PIPELINE_KEYS = (
     "eurostat_updated",
     "expected_total",
 )
-PLACEHOLDER_KEYS = ("models", "forecast_scenarios", "shortage_index")
+PLACEHOLDER_KEYS = ("forecast_scenarios", "shortage_index")
 EXPECTED_OCCUPATION_COUNT = 40
+REQUIRED_MODELS_KEYS = (
+    "candidates",
+    "damped_phi",
+    "origins",
+    "horizons",
+    "selection_horizons",
+    "break_years",
+    "share_sum_tolerance",
+    "mase_guard",
+    "track_a_chosen",
+    "track_b_chosen",
+)
+ALLOWED_CANDIDATES = ("naive", "linear_trend", "damped_trend", "average")
+ALLOWED_ORIGINS = (2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024)
+ALLOWED_HORIZONS = (1, 2, 3, 4, 5)
+ALLOWED_SELECTION_HORIZONS = (3, 4, 5)
+ALLOWED_BREAK_YEARS = (2011, 2019, 2021, 2024)
+ALLOWED_MASE_GUARD = "unavailable"
 
 
 class ConfigError(Exception):
@@ -69,12 +87,26 @@ class PipelineSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelSettings:
+    candidates: tuple[str, ...]
+    damped_phi: float
+    origins: tuple[int, ...]
+    horizons: tuple[int, ...]
+    selection_horizons: tuple[int, ...]
+    break_years: tuple[int, ...]
+    share_sum_tolerance: float
+    mase_guard: str
+    track_a_chosen: str | None
+    track_b_chosen: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     seed: int
     data: DataPaths
     sources: SourceSettings
     pipeline: PipelineSettings
-    models: dict[str, object] | None
+    models: ModelSettings
     forecast_scenarios: dict[str, object] | None
     shortage_index: dict[str, object] | None
 
@@ -126,6 +158,7 @@ def load_config(path: Path | None = None) -> Config:
     data = _load_data_paths(loaded["data"], config_path.parent)
     sources = _load_sources(loaded["sources"], config_path.parent)
     pipeline = _load_pipeline(loaded["pipeline"])
+    models = _load_models(loaded["models"])
     placeholders = {
         key: _load_placeholder(loaded[key], key) for key in PLACEHOLDER_KEYS
     }
@@ -134,7 +167,7 @@ def load_config(path: Path | None = None) -> Config:
         data=data,
         sources=sources,
         pipeline=pipeline,
-        models=placeholders["models"],
+        models=models,
         forecast_scenarios=placeholders["forecast_scenarios"],
         shortage_index=placeholders["shortage_index"],
     )
@@ -353,3 +386,124 @@ def _load_placeholder(value: object, key: str) -> dict[str, object] | None:
         f"Invalid type for configuration key {key}: "
         f"expected mapping or null, got {type_name}"
     )
+
+
+def _load_models(value: object) -> ModelSettings:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            "Invalid type for configuration key models: "
+            f"expected mapping, got {type_name}"
+        )
+    _reject_unknown_keys(value, REQUIRED_MODELS_KEYS, prefix="models.")
+    for key in REQUIRED_MODELS_KEYS:
+        if key not in value:
+            raise ConfigError(f"Missing required configuration key: models.{key}")
+    candidates = _load_exact_str_list(
+        value["candidates"], "models.candidates", ALLOWED_CANDIDATES
+    )
+    damped_phi = _require_number(value["damped_phi"], "models.damped_phi")
+    if damped_phi <= 0 or damped_phi > 1:
+        raise ConfigError(
+            "Invalid configuration key models.damped_phi: expected a number in (0, 1]"
+        )
+    origins = _load_exact_int_list(value["origins"], "models.origins", ALLOWED_ORIGINS)
+    horizons = _load_exact_int_list(
+        value["horizons"], "models.horizons", ALLOWED_HORIZONS
+    )
+    selection_horizons = _load_exact_int_list(
+        value["selection_horizons"],
+        "models.selection_horizons",
+        ALLOWED_SELECTION_HORIZONS,
+    )
+    break_years = _load_exact_int_list(
+        value["break_years"], "models.break_years", ALLOWED_BREAK_YEARS
+    )
+    share_sum_tolerance = _require_number(
+        value["share_sum_tolerance"], "models.share_sum_tolerance"
+    )
+    if share_sum_tolerance <= 0:
+        raise ConfigError(
+            "Invalid configuration key models.share_sum_tolerance: "
+            "expected a positive number"
+        )
+    mase_guard = _require_str(value["mase_guard"], "models.mase_guard")
+    if mase_guard != ALLOWED_MASE_GUARD:
+        raise ConfigError(
+            "Invalid configuration key models.mase_guard: "
+            f"expected {ALLOWED_MASE_GUARD}"
+        )
+    return ModelSettings(
+        candidates=candidates,
+        damped_phi=damped_phi,
+        origins=origins,
+        horizons=horizons,
+        selection_horizons=selection_horizons,
+        break_years=break_years,
+        share_sum_tolerance=share_sum_tolerance,
+        mase_guard=mase_guard,
+        track_a_chosen=_load_chosen_model(
+            value["track_a_chosen"], "models.track_a_chosen", candidates
+        ),
+        track_b_chosen=_load_chosen_model(
+            value["track_b_chosen"], "models.track_b_chosen", candidates
+        ),
+    )
+
+
+def _load_exact_str_list(
+    value: object, key: str, expected: tuple[str, ...]
+) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: expected list, got {type_name}"
+        )
+    items: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise ConfigError(
+                f"Invalid type for configuration key {key}: expected string values"
+            )
+        items.append(item)
+    loaded = tuple(items)
+    if loaded != expected:
+        raise ConfigError(
+            f"Invalid configuration key {key}: expected {list(expected)}"
+        )
+    return loaded
+
+
+def _load_exact_int_list(
+    value: object, key: str, expected: tuple[int, ...]
+) -> tuple[int, ...]:
+    if not isinstance(value, list):
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: expected list, got {type_name}"
+        )
+    items: list[int] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, int):
+            raise ConfigError(
+                f"Invalid type for configuration key {key}: expected integer values"
+            )
+        items.append(item)
+    loaded = tuple(items)
+    if loaded != expected:
+        raise ConfigError(
+            f"Invalid configuration key {key}: expected {list(expected)}"
+        )
+    return loaded
+
+
+def _load_chosen_model(
+    value: object, key: str, candidates: tuple[str, ...]
+) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or value not in candidates:
+        raise ConfigError(
+            f"Invalid configuration key {key}: expected null or one candidate name"
+        )
+    return value

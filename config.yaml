@@ -26,6 +26,16 @@ pipeline:
     2011: 2962.2
     2025: 2921.1
 
-models: null
+models:
+  candidates: [naive, linear_trend, damped_trend, average]
+  damped_phi: 0.9
+  origins: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+  horizons: [1, 2, 3, 4, 5]
+  selection_horizons: [3, 4, 5]
+  break_years: [2011, 2019, 2021, 2024]
+  share_sum_tolerance: 1.0e-9
+  mase_guard: unavailable
+  track_a_chosen: average
+  track_b_chosen: null
 forecast_scenarios: null
 shortage_index: null

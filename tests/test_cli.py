@@ -13,7 +13,7 @@ from lmf.config import load_config
 from tests.test_cedefop import write_cedefop_fixtures, write_clssi_fixture
 
 runner = CliRunner()
-LATER_COMMANDS = ("backtest", "forecast", "index", "export")
+LATER_COMMANDS = ("forecast", "index", "export")
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
 
 
@@ -113,7 +113,17 @@ pipeline:
   expected_total:
     2011: 50.0
     2012: 51.0
-models: null
+models:
+  candidates: [naive, linear_trend, damped_trend, average]
+  damped_phi: 0.9
+  origins: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+  horizons: [1, 2, 3, 4, 5]
+  selection_horizons: [3, 4, 5]
+  break_years: [2011, 2019, 2021, 2024]
+  share_sum_tolerance: 1.0e-9
+  mase_guard: unavailable
+  track_a_chosen: null
+  track_b_chosen: null
 forecast_scenarios: null
 shortage_index: null
 """.strip()
@@ -178,6 +188,61 @@ def test_download_and_eurostat_process_succeed(
     process_result = runner.invoke(app, ["process"])
     assert process_result.exit_code == 0, process_result.output
     assert (processed / "employment.parquet").exists()
+
+
+def test_backtest_help_describes_the_command() -> None:
+    result = runner.invoke(app, ["backtest", "--help"])
+    assert result.exit_code == 0
+    lowered = result.output.lower()
+    assert "backtest" in lowered
+    assert "not yet available" not in lowered
+
+
+def test_backtest_success_writes_choice_and_keeps_track_b_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.fixtures.employment import write_employment_parquet
+
+    for folder in (
+        tmp_path / "data" / "raw",
+        tmp_path / "data" / "processed",
+        tmp_path / "data" / "reference",
+        tmp_path / "data" / "output",
+    ):
+        folder.mkdir(parents=True, exist_ok=True)
+    _write_cli_config(tmp_path)
+    write_employment_parquet(tmp_path / "data" / "processed" / "employment.parquet")
+    (tmp_path / "README.md").write_text("# Notes\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["backtest"])
+    assert result.exit_code == 0, result.output
+    processed = tmp_path / "data" / "processed"
+    assert (processed / "backtest_cases.parquet").exists()
+    assert (processed / "backtest_unavailable.parquet").exists()
+    assert (processed / "model_choice.md").exists()
+    config_text = (tmp_path / "config.yaml").read_text(encoding="utf-8")
+    assert "track_b_chosen: null" in config_text
+    loaded = load_config(tmp_path / "config.yaml")
+    assert loaded.models.track_a_chosen is not None
+    assert loaded.models.track_b_chosen is None
+
+
+def test_backtest_missing_employment_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for folder in (
+        tmp_path / "data" / "raw",
+        tmp_path / "data" / "processed",
+        tmp_path / "data" / "reference",
+        tmp_path / "data" / "output",
+    ):
+        folder.mkdir(parents=True, exist_ok=True)
+    _write_cli_config(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["backtest"])
+    assert result.exit_code == 1
+    combined = f"{result.output}{result.stderr}"
+    assert "employment.parquet" in combined
 
 
 def test_process_before_download_fails(

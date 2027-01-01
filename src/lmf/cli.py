@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import typer
 
+from lmf.backtest import run_backtest
 from lmf.config import ConfigError, load_config
 from lmf.errors import PipelineError
 from lmf.processing import (
@@ -110,9 +112,25 @@ def process() -> None:
     typer.echo("Process complete.")
 
 
-@app.command(help="Run the rolling backtest. Not yet available.")
+@app.command(
+    help=(
+        "Run the two-track rolling backtest, write comparison tables, "
+        "and record model choice or a stop."
+    )
+)
 def backtest() -> None:
-    _not_yet_available("backtest")
+    try:
+        config_path = Path("config.yaml")
+        config = load_config(config_path)
+        run_backtest(
+            config,
+            config_path=config_path,
+            readme_path=Path("README.md"),
+            choose_models=True,
+        )
+    except (ConfigError, PipelineError) as exc:
+        _fail(str(exc))
+    typer.echo("Backtest complete.")
 
 
 @app.command(help="Build the employment forecast. Not yet available.")

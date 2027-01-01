@@ -284,10 +284,10 @@ For each track:
 
 **Done when**
 - [ ] `uv run lmf backtest` recreates both comparison tables
-- [ ] The chosen Track A model and Track B model are set in `config.yaml`
+- [ ] Each track either has its chosen model set in `config.yaml`, or has a recorded stop because horizons 3 to 5 had no scored cases
 - [ ] Official `employment.parquet` still stores missing `OC63` as empty
 - [ ] Every filled Track B `OC63` cell is flagged and traceable to the copied year
-- [ ] You can explain in two sentences why each track chose its model
+- [ ] You can explain in two sentences why each track that completed a choice chose its model, and you can point to the recorded stop for any track that could not choose
 
 **Learn alongside:** *Forecasting: Principles and Practice* (free online), chapters on simple methods, accuracy and exponential smoothing.
 

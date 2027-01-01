@@ -75,7 +75,17 @@ pipeline:
     2011: 2962.2
     2025: 2921.1
 
-models: null
+models:
+  candidates: [naive, linear_trend, damped_trend, average]
+  damped_phi: 0.9
+  origins: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+  horizons: [1, 2, 3, 4, 5]
+  selection_horizons: [3, 4, 5]
+  break_years: [2011, 2019, 2021, 2024]
+  share_sum_tolerance: 1.0e-9
+  mase_guard: unavailable
+  track_a_chosen: null
+  track_b_chosen: null
 forecast_scenarios: null
 shortage_index: null
 """
@@ -110,7 +120,31 @@ def test_valid_config_loads_required_fields(tmp_path: Path) -> None:
     assert config.pipeline.eurostat_updated == "2026-12-10"
     assert config.pipeline.expected_total[2011] == 2962.2
     assert config.pipeline.expected_total[2025] == 2921.1
-    assert config.models is None
+    assert config.models.candidates == (
+        "naive",
+        "linear_trend",
+        "damped_trend",
+        "average",
+    )
+    assert config.models.damped_phi == 0.9
+    assert config.models.origins == (
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024,
+    )
+    assert config.models.horizons == (1, 2, 3, 4, 5)
+    assert config.models.selection_horizons == (3, 4, 5)
+    assert config.models.break_years == (2011, 2019, 2021, 2024)
+    assert config.models.share_sum_tolerance == 1.0e-9
+    assert config.models.mase_guard == "unavailable"
+    assert config.models.track_a_chosen is None
+    assert config.models.track_b_chosen is None
     assert config.forecast_scenarios is None
     assert config.shortage_index is None
 
@@ -186,9 +220,69 @@ def test_missing_data_path_stops(tmp_path: Path) -> None:
 
 
 def test_missing_placeholder_key_stops(tmp_path: Path) -> None:
-    content = VALID_CONFIG.replace("models: null\n", "")
+    content = VALID_CONFIG.replace("forecast_scenarios: null\n", "")
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError, match="Missing required configuration key: forecast_scenarios"
+    ):
+        load_config(path)
+
+
+def test_missing_models_key_stops(tmp_path: Path) -> None:
+    start = VALID_CONFIG.find("models:")
+    end = VALID_CONFIG.find("forecast_scenarios:")
+    content = VALID_CONFIG[:start] + VALID_CONFIG[end:]
     path = _write_config(tmp_path, content)
     with pytest.raises(ConfigError, match="Missing required configuration key: models"):
+        load_config(path)
+
+
+def test_missing_inner_models_key_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace("  damped_phi: 0.9\n", "")
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError, match="Missing required configuration key: models.damped_phi"
+    ):
+        load_config(path)
+
+
+def test_invalid_damped_phi_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace("  damped_phi: 0.9", "  damped_phi: high")
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError,
+        match=(
+            "Invalid type for configuration key models.damped_phi: "
+            "expected number, got str"
+        ),
+    ):
+        load_config(path)
+
+
+def test_unknown_models_key_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace(
+        "  track_b_chosen: null\n",
+        "  track_b_chosen: null\n  extra_model: 1\n",
+    )
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError, match="Unknown configuration key: models.extra_model"
+    ):
+        load_config(path)
+
+
+def test_null_models_mapping_stops(tmp_path: Path) -> None:
+    start = VALID_CONFIG.find("models:")
+    end = VALID_CONFIG.find("forecast_scenarios:")
+    content = VALID_CONFIG[:start] + "models: null\n" + VALID_CONFIG[end:]
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError,
+        match=(
+            "Invalid type for configuration key models: "
+            "expected mapping, got NoneType"
+        ),
+    ):
         load_config(path)
 
 
