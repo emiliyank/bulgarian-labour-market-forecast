@@ -1,6 +1,6 @@
 # Bulgarian Labour Market Forecast: Implementation Plan (v1)
 
-**Goal:** for each of 40 occupation groups in Bulgaria, publish an employment outlook for 2030 and 2035 and a relative shortage risk, in plain Bulgarian, for students, parents, employers and training academies.
+**Goal:** publish two public tracks for Bulgaria: a 39-group outlook that excludes `OC63`, and a 40-group outlook that fills missing `OC63` years by carrying the previous year forward. Each track gives an employment outlook for 2030 and 2035 and a relative shortage risk, in plain Bulgarian, for students, parents, employers and training academies.
 
 **Budget:** 4 weeks x 8 hours = 32 hours, one person, open data only.
 
@@ -21,7 +21,7 @@ This file is the v1 roadmap and scope. Remaining phases are delivered with [GitH
 ## Phase 0: Scope decisions
 
 - [x] Audience: students and parents, employers and training academies
-- [x] Detail: 40 two-digit groups (НКПД-2011 / ISCO-08), armed forces excluded
+- [x] Detail: two public tracks. Track A uses the 39 two-digit groups other than `OC63`. Track B uses all 40 two-digit groups (НКПД-2011 / ISCO-08), with labeled `OC63` carry-forward for missing years. Armed forces excluded
 - [x] Output: relative shortage index, not a headcount of missing workers
 - [x] Horizon: 2030 and 2035
 - [x] Data: open data only
@@ -33,7 +33,7 @@ This file is the v1 roadmap and scope. Remaining phases are delivered with [GitH
 ## Rules for the Cursor agent
 
 1. Work on one task at a time. Do not start the next phase until the current gate passes.
-2. Never invent, estimate or hard-code data values. If a file or column is missing, stop and report it.
+2. Never invent, estimate or hard-code official data values. If a required official file or column is missing, stop and report it. The only allowed fill is the labeled `OC63` carry-forward in the 40-group sensitivity track. Official Eurostat tables keep missing `OC63` empty.
 3. Never edit files in `data/raw/`. All transformations happen in code.
 4. Never commit, upload or paste the contents of `data/raw/cedefop/`. Never combine Cedefop and Eurostat employment levels.
 5. Keep every parameter in `config.yaml`. Fix the random seed.
@@ -53,7 +53,7 @@ This project uses GitHub Spec Kit with the Cursor integration (`cursor-agent`). 
 - Specify CLI installed (`specify version`)
 - Project initialized in this repository with `specify init --here --force --non-interactive --integration cursor-agent --script py`
 - Cursor skills installed under `.cursor/skills/speckit-*/`
-- Constitution ratified at `.specify/memory/constitution.md` from the rules in this file
+- Constitution ratified at `.specify/memory/constitution.md` from the rules in this file, later amended to 2.0.0 for the two public tracks
 
 **How to run a phase**
 
@@ -78,9 +78,9 @@ One Spec Kit feature per remaining phase. Keep each feature inside that phase's 
 |---|---|---|
 | `001-project-setup` | 1.1 | `uv` project, folder structure, ruff, pytest, config loader, CLI skeleton |
 | `002-data-pipeline` | 1.2–1.5 | Eurostat download and parse, Cedefop extract, occupation reference, processing |
-| `003-models-backtest` | 2 | Share models, rolling backtest, model choice |
-| `004-forecast-index` | 3 | Employment forecast, 80% ranges, shortage index, confidence, JSON export |
-| `005-public-site` | 4 | Next.js static site, Bulgarian copy, methodology, release |
+| `003-models-backtest` | 2 | Share models, two-track rolling backtest, model choice |
+| `004-forecast-index` | 3 | Two-track employment forecast, 80% ranges, shortage index, confidence, JSON export |
+| `005-public-site` | 4 | Next.js static site, both tracks, Bulgarian copy, methodology, release |
 
 Start the next unfinished phase with `/speckit-specify` and a description taken from that phase. Do not specify all of v1 as one feature.
 
@@ -216,6 +216,8 @@ Request steps, terms of use and the list of files are in **Appendix B**.
 - [x] Plot all 40 series with the break years marked
 - [x] List very small, unreliable or unusually jumpy series
 
+Official processing still keeps missing `OC63` empty and writes 40-group shares only for complete years. Track A 39-group shares and Track B filled `OC63` values are built in later phases. They must not rewrite `employment.parquet` or `data/raw/`.
+
 **Done when**
 - [x] `uv run lmf download && uv run lmf process` works from a clean checkout
 - [x] Eurostat: 40 codes x 15 years, with no duplicates or unexplained gaps
@@ -232,9 +234,26 @@ Deliver this phase as Spec Kit feature `003-models-backtest`.
 ### Method
 Forecast each occupation's **share** of employment, then multiply by a separate total. Breaks from survey changes are likely to distort totals more than shares; task 2.3 tests this assumption.
 
+Official Eurostat employment stays unchanged. Missing `OC63` values remain empty in `employment.parquet`. Official 40-group shares remain available only for years in which all 40 groups have published values: currently 2011, 2012, 2013, 2016 and 2018.
+
+This phase builds two derived share histories and runs the same models on both:
+
+1. **Track A, 39 groups.** Exclude `OC63`. For every year 2011-2025, divide each of the other 39 groups by the sum of those 39 published employment values. These shares sum to 1.
+2. **Track B, 40 groups with labeled fill.** Keep all 40 groups. For each year whose `OC63` employment is missing, copy `OC63` from the previous year, even if that previous year was itself filled. Flag every filled cell and record the source year. Then divide each of the 40 groups by the 40-group sum. These shares sum to 1.
+
+On the current extract, Track B fills `OC63` as follows: 2014 and 2015 copy 2013 (`3.8`); 2017 copies 2016 (`3.3`); 2019 through 2025 copy 2018 (`2.7`). These filled numbers are not official Eurostat values.
+
+A fill used at a backtest origin may copy only `OC63` history up to that origin. A later published `OC63` value must not change an earlier origin's filled history or forecast.
+
+Track B scoring uses a target year only when all 40 groups have **official** published employment. A filled `OC63` year may extend Track B training history, but it is not scored as if it were an official actual. Track A may score every later year, because all 39 groups have published employment in 2011-2025.
+
+The two tracks use different denominators. Compare model ranking within each track. Do not treat a Track A share and a Track B share as the same number.
+
+For each track:
+
 1. Take the log of each share and forecast it.
-2. Convert back and rescale so all 40 shares sum to 1.
-3. Multiply by total employment.
+2. Convert back and rescale so the track's shares sum to 1.
+3. Later forecast work multiplies those shares by a separate total.
 
 ### 2.1 Models
 - [ ] `naive`: last observed share
@@ -242,26 +261,33 @@ Forecast each occupation's **share** of employment, then multiply by a separate 
 - [ ] `damped_trend`: Holt's method with damping, `phi` fixed at 0.9 in the config
 - [ ] `average`: mean of the three forecasts
 - [ ] One common interface: `fit(history) -> forecast(horizon)`
+- [ ] Fit and forecast both Track A and Track B
 
 ### 2.2 Rolling backtest
-- [ ] Use origins 2016 to 2024, training only on years up to each origin
-- [ ] Forecast 1 to 5 years ahead, where actual data exists
+- [ ] Use origins 2016 to 2024 on both tracks, training only on years up to each origin
+- [ ] Forecast 1 to 5 years ahead
+- [ ] Track A: score a horizon when the target year has published employment for all 39 groups
+- [ ] Track B: score a horizon only when the target year has official published employment for all 40 groups
+- [ ] List unscored Track B cases as unavailable; do not score filled `OC63` actuals
 - [ ] Calculate MAE (percentage points of share) and MASE against the in-sample naive error
 - [ ] Guard against a zero MASE denominator
-- [ ] Report results by model and horizon, and by occupation
-- [ ] Test for leakage: changing values after the origin must not change the forecast
+- [ ] Report results by track, model and horizon, and by occupation
+- [ ] Test for leakage: changing values after the origin must not change that origin's fill, history, or forecast
 
 ### 2.3 Model choice
-- [ ] Choose **one model for all occupations**, by mean MASE over horizons 3 to 5
-- [ ] If nothing clearly beats `naive`, use `naive` and say so publicly
-- [ ] Repeat the comparison without forecasts that cross a break year, where enough cases remain
+- [ ] Choose **one model per track**, for all occupations in that track, by mean MASE over horizons 3 to 5
+- [ ] If a track has no scored cases in horizons 3 to 5, stop that track's model choice and report it; do not invent scores
+- [ ] If nothing clearly beats `naive` in a track, use `naive` for that track and say so publicly
+- [ ] Repeat each track's comparison without forecasts that cross a break year, where enough cases remain
 - [ ] Check whether year-to-year jumps at breaks are larger in totals than in shares
-- [ ] Record the decision and its reasons in `README.md`
+- [ ] Record both track decisions, and whether they chose the same model, in `README.md`
 
 **Done when**
-- [ ] `uv run lmf backtest` recreates the full comparison table
-- [ ] The chosen model is set in `config.yaml`
-- [ ] You can explain in two sentences why it was chosen
+- [ ] `uv run lmf backtest` recreates both comparison tables
+- [ ] The chosen Track A model and Track B model are set in `config.yaml`
+- [ ] Official `employment.parquet` still stores missing `OC63` as empty
+- [ ] Every filled Track B `OC63` cell is flagged and traceable to the copied year
+- [ ] You can explain in two sentences why each track chose its model
 
 **Learn alongside:** *Forecasting: Principles and Practice* (free online), chapters on simple methods, accuracy and exponential smoothing.
 
@@ -272,14 +298,16 @@ Forecast each occupation's **share** of employment, then multiply by a separate 
 Deliver this phase as Spec Kit feature `004-forecast-index`.
 
 ### 3.1 Employment forecast
-- [ ] Forecast shares for 2026 to 2035
+- [ ] Forecast Track A shares for the 39 groups, 2026 to 2035, from official 39-group history through 2025
+- [ ] Forecast Track B shares for all 40 groups, 2026 to 2035, from the labeled filled `OC63` history through 2025
 - [ ] Build the total employment baseline: apply the 2025-2035 growth rate from `Employment_total.xlsx` to the 2025 Eurostat total (growth rate only, never the level)
 - [ ] Add low and high total scenarios, with their assumptions in `config.yaml`
+- [ ] Keep official Eurostat `OC63` gaps empty in the published official history; show Track B filled history only as filled
 
 ### 3.2 Uncertainty
-- [ ] Build 80% ranges by resampling backtest errors of log shares, by horizon
+- [ ] Build 80% ranges separately for each track by resampling that track's backtest errors of log shares, by horizon
 - [ ] Beyond 5 years, scale the 5-year errors by `sqrt(h / 5)`
-- [ ] Rescale shares to sum to 1 in every draw
+- [ ] Rescale Track A shares to sum to 1, and Track B shares to sum to 1, in every draw
 - [ ] Check how often the 80% range contained the actual value for horizons 1 to 5, holding out the origin being tested
 - [ ] Label 2035 as a **scenario**: the data cannot validate a 10-year horizon
 
@@ -294,7 +322,7 @@ Deliver this phase as Spec Kit feature `004-forecast-index`.
 - [ ] Calculate the replacement rate: `(replacement total / years in period) / mean Cedefop employment over the same period`. If the file turns out to hold yearly values, do not divide by the years again
 - [ ] Calculate job openings per occupation: `employment change + replacement demand`, same source and period
 - [ ] Test the calculation: sum it to 1-digit groups and compare with `Job_openings_occupation.xlsx`
-- [ ] Convert each component to a 0-1 percentile rank across the 40 groups, where higher means more shortage pressure
+- [ ] Convert each component to a 0-1 percentile rank within each track: across the 39 Track A groups, and across the 40 Track B groups. Higher means more shortage pressure. `OC63` appears only in Track B
 - [ ] Calculate the index as the equally weighted mean of the available components
 - [ ] Require at least two components; otherwise show "недостатъчно данни"
 - [ ] Label by thirds: low, medium, high
@@ -304,16 +332,18 @@ Deliver this phase as Spec Kit feature `004-forecast-index`.
 - [ ] Recalculate the label 1,000 times with random weights and random forecast draws
 - [ ] Confidence = share of runs that give the same label: high at 80% or more, medium at 60-79%, low below 60%
 - [ ] Force low confidence for occupations with unreliable Eurostat data or fewer than 10,000 people in either source
+- [ ] Force low confidence for Track B `OC63` in every year whose employment was filled rather than published
 
 ### 3.5 Sanity checks
 - [ ] Compare 2025-2035 **growth rates** with `Employment_occupation_detail.xlsx` and explain the 5 largest differences
 - [ ] Compare the index with the overall CLSSI score. This is **not independent validation**, because the two share inputs
 - [ ] Compare the top 10 with the Employment Agency's 2026 employer survey
-- [ ] Review all 40 labels by hand. Fix data or method errors, never individual results
+- [ ] Review all Track A and Track B labels by hand. Fix data or method errors, never individual results
 
 **Done when**
 - [ ] `uv run lmf forecast && uv run lmf index && uv run lmf export` works
-- [ ] Shares sum to 1 in every year
+- [ ] Track A shares sum to 1 in every year, and Track B shares sum to 1 in every year
+- [ ] Official history still leaves missing `OC63` empty
 - [ ] Two runs with the same seed give identical output
 
 ### Output format
@@ -324,7 +354,10 @@ One file, `data/output/forecast_v1.json`. The values below only show the structu
   "version": "1.0.0",
   "generated_at": "<ISO datetime>",
   "data_updated": "<Eurostat update date>",
-  "model": "<chosen model>",
+  "tracks": {
+    "track_a_39": { "model": "<chosen Track A model>", "excludes": ["63"] },
+    "track_b_40_filled": { "model": "<chosen Track B model>", "oc63_fill": "previous_year" }
+  },
   "occupations": [
     {
       "code": "<2-digit code>",
@@ -333,19 +366,35 @@ One file, `data/output/forecast_v1.json`. The values below only show the structu
       "name_bg_official": "<official name>",
       "example_professions": ["<profession>"],
       "history": [{ "year": 0, "employed_thousands": 0.0, "flags": [] }],
-      "forecast": [{ "year": 0, "mid": 0.0, "low80": 0.0, "high80": 0.0 }],
+      "tracks": {
+        "track_a_39": {
+          "forecast": [{ "year": 0, "mid": 0.0, "low80": 0.0, "high80": 0.0 }],
+          "shortage": {
+            "index": 0.0,
+            "label": "low | medium | high | insufficient_data",
+            "confidence": "low | medium | high",
+            "components": { "growth": 0.0, "replacement": 0.0, "imbalance": 0.0 }
+          }
+        },
+        "track_b_40_filled": {
+          "history": [{ "year": 0, "employed_thousands": 0.0, "flags": [], "filled": false, "filled_from_year": null }],
+          "forecast": [{ "year": 0, "mid": 0.0, "low80": 0.0, "high80": 0.0 }],
+          "shortage": {
+            "index": 0.0,
+            "label": "low | medium | high | insufficient_data",
+            "confidence": "low | medium | high",
+            "components": { "growth": 0.0, "replacement": 0.0, "imbalance": 0.0 }
+          }
+        }
+      },
       "replacement_rate": 0.0,
-      "education_mix": { "low": 0.0, "medium_general": 0.0, "medium_vocational": 0.0, "high": 0.0 },
-      "shortage": {
-        "index": 0.0,
-        "label": "low | medium | high | insufficient_data",
-        "confidence": "low | medium | high",
-        "components": { "growth": 0.0, "replacement": 0.0, "imbalance": 0.0 }
-      }
+      "education_mix": { "low": 0.0, "medium_general": 0.0, "medium_vocational": 0.0, "high": 0.0 }
     }
   ]
 }
 ```
+
+Track A omits code `63`. Track B includes code `63` and marks filled history years.
 
 ---
 
@@ -355,15 +404,17 @@ Deliver this phase as Spec Kit feature `005-public-site`.
 
 ### 4.1 Pages
 - [ ] Set up Next.js with static export and types that match the JSON
-- [ ] **Home:** searchable table with occupation, outlook, shortage risk and confidence
+- [ ] **Home:** searchable table with occupation, outlook, shortage risk and confidence, for both tracks
 - [ ] Search also matches the example professions
-- [ ] **Occupation page:** history and forecast chart with range, openings from replacement, education mix, risk, short explanation
-- [ ] **Methodology page:** sources, method, backtest results, limitations
+- [ ] **Occupation page:** history and forecast chart with range, openings from replacement, education mix, risk, short explanation, for each track that includes that occupation
+- [ ] **Methodology page:** sources, method, both backtest results, the Track B `OC63` fill, and limitations
 
 ### 4.2 Content and presentation
 - [ ] Explain "недостиг", "заместващо търсене" and "диапазон" in plain Bulgarian
 - [ ] Show on every occupation page: "Прогнозата е ориентир, а не гаранция. Не избирайте професия само по нея."
 - [ ] State that AI and policy changes are not modelled
+- [ ] State on Track A that `OC63` is excluded because Eurostat often does not publish it
+- [ ] State on Track B that missing `OC63` years were filled by carrying the previous year forward, and that those filled values are not official Eurostat figures
 - [ ] Never use colour alone to show risk
 - [ ] Credit Eurostat, and cite Cedefop with the wording in Appendix B; state that the data was modified
 - [ ] Publish only derived results for Bulgaria, never the Cedefop files
@@ -378,8 +429,9 @@ Deliver this phase as Spec Kit feature `005-public-site`.
 - [ ] Email skills-forecast@cedefop.europa.eu when the site is public
 
 **Done when**
-- [ ] The site is public and all 40 occupations open correctly
+- [ ] The site is public and both tracks open correctly: 39 occupations on Track A, and all 40 occupations on Track B
 - [ ] Every forecast shows its range, and every risk label shows its confidence
+- [ ] Track B filled `OC63` history is labeled as filled, not as official Eurostat data
 
 **If time runs short:** cut occupation pages first and keep the table and methodology page. Do not cut the backtest.
 
@@ -394,7 +446,9 @@ Deliver this phase as Spec Kit feature `005-public-site`.
 | Replacement total is read as a yearly value | Document the period, test against `Job_openings_occupation.xlsx` |
 | Cedefop and Eurostat levels are mixed | Combine growth rates and ratios only |
 | Breaks in 2019, 2021 and 2024 look like real change | Model shares, mark breaks on charts, test sensitivity |
-| Only 15 data points | Simple models, one model for all groups, wide ranges |
+| Only 15 data points | Simple models, one model for all groups in a track, wide ranges |
+| `OC63` is often unpublished | Keep official gaps empty; publish Track A without `OC63` and Track B with labeled carry-forward |
+| Filled `OC63` is read as official data | Flag every filled cell, name the copied year, and say so on the site |
 | Users treat 2035 as certain | Scenario label, range and disclaimer |
 | Group averages hide differences between professions | Say that example professions are not forecast separately |
 

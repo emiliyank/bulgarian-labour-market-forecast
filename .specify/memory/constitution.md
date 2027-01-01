@@ -3,9 +3,24 @@
 ## Core Principles
 
 ### I. Open Data, No Invented Values
-The project uses open data only. Never invent, estimate, or hard-code data values.
-If a required file or column is missing, stop and report it. Raw downloads in
-`data/raw/` are read-only; every transformation happens in code.
+The project uses open data only. Official source tables never invent, estimate,
+or hard-code data values. If a required official file or column is missing, stop
+and report it. Raw downloads in `data/raw/` are read-only; every transformation
+happens in code.
+
+Exception for the two public forecast tracks: official Eurostat employment stays
+unchanged, and missing `OC63` values stay empty in the official processed
+employment table. Two derived tracks may then be built:
+
+1. A 39-group track that excludes `OC63` and uses only published employment for
+   the other 39 groups.
+2. A 40-group track that fills each missing `OC63` year by copying the previous
+   year's `OC63` employment, including a previously filled year. Every filled
+   cell MUST be flagged as filled, MUST name the source year copied, and MUST
+   NOT be written to `data/raw/` or to the official employment table.
+
+Filled `OC63` values are sensitivity inputs, not official Eurostat observations.
+No other missing value may be filled under this exception.
 
 ### II. Cedefop Data Stays Private
 Never commit, upload, or paste the contents of `data/raw/cedefop/`. Redistribution
@@ -20,7 +35,8 @@ rates and ratios calculated within one source may be combined.
 
 ### IV. No Forecast Leakage
 A forecast for year T may use only data available up to its origin year. Any leak
-is a bug. Backtests must train only on years up to each origin.
+is a bug. Backtests must train only on years up to each origin. A Track B fill
+used at an origin may copy only `OC63` history up to that origin.
 
 ### V. Tested, Reproducible Calculations
 Keep every parameter in `config.yaml` and fix the random seed. Use type hints and
@@ -33,15 +49,24 @@ number without its range. Label shortage as relative to other occupations, not a
 an absolute headcount. Label 2035 as a scenario. Never use colour alone to show
 risk.
 
+The public site MUST present both forecast tracks. The 39-group track MUST say
+that `OC63` is excluded because Eurostat often does not publish it. The 40-group
+track MUST say that missing `OC63` years were filled by carrying the previous
+year forward, and that those filled values are not official Eurostat figures.
+
 ### VII. v1 Stays Small
-v1 covers 40 two-digit occupation groups, horizons 2030 and 2035, and a relative
-shortage index. Out of scope: 3-digit forecasts, regional forecasts, job-ad
-scraping, graduate supply, machine learning, user accounts, and a database.
+v1 covers two public tracks: 39 two-digit groups excluding `OC63`, and 40
+two-digit groups with the labeled `OC63` fill in Principle I. Horizons remain
+2030 and 2035, with a relative shortage index. Out of scope: 3-digit forecasts,
+regional forecasts, job-ad scraping, graduate supply, machine learning, user
+accounts, and a database.
 
 ## Data and Publication Constraints
 
 - Audience: students and parents, employers, and training academies.
-- Detail: 40 two-digit groups (НКПД-2011 / ISCO-08); armed forces excluded.
+- Detail: two public tracks. Track A uses the 39 two-digit groups other than
+  `OC63`. Track B uses all 40 two-digit groups (НКПД-2011 / ISCO-08), with the
+  labeled `OC63` fill allowed by Principle I. Armed forces stay excluded.
 - Pipeline: Python 3.12, `uv`, pandas, numpy, statsmodels, httpx, openpyxl,
   pyarrow, typer.
 - Quality: pytest, ruff.
@@ -83,4 +108,4 @@ principle or section. PATCH: wording or clarification.
 Runtime guidance lives in `IMPLEMENTATION_PLAN.md` and
 `.specify/memory/constitution.md`.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2026-12-31
+**Version**: 2.0.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2027-01-01
