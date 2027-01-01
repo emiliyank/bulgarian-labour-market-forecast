@@ -1,0 +1,46 @@
+{
+  "version": "2.0",
+  "class": "dataset",
+  "label": "Synthetic employment fixture",
+  "id": ["freq", "isco08", "age", "sex", "unit", "geo", "time"],
+  "size": [1, 6, 1, 1, 1, 1, 2],
+  "dimension": {
+    "freq": {"category": {"index": {"A": 0}, "label": {"A": "Annual"}}},
+    "isco08": {
+      "category": {
+        "index": {
+          "TOTAL": 0,
+          "OC1": 1,
+          "OC11": 2,
+          "OC25": 3,
+          "OC63": 4,
+          "NRP": 5
+        }
+      }
+    },
+    "age": {"category": {"index": {"Y15-74": 0}}},
+    "sex": {"category": {"index": {"T": 0}}},
+    "unit": {"category": {"index": {"THS_PER": 0}}},
+    "geo": {"category": {"index": {"BG": 0}}},
+    "time": {"category": {"index": {"2011": 0, "2012": 1}}}
+  },
+  "value": {
+    "0": 50.0,
+    "1": 51.0,
+    "2": 9.0,
+    "3": 9.1,
+    "4": 10.0,
+    "5": 10.5,
+    "6": 8.0,
+    "7": 8.2,
+    "8": 1.5,
+    "10": 0.4,
+    "11": 0.3
+  },
+  "status": {
+    "0": "b",
+    "4": "b",
+    "7": "bu",
+    "9": "u"
+  }
+}

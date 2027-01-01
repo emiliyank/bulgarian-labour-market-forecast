@@ -12,12 +12,28 @@ DEFAULT_CONFIG_NAME = "config.yaml"
 REQUIRED_TOP_LEVEL = (
     "seed",
     "data",
+    "sources",
+    "pipeline",
     "models",
     "forecast_scenarios",
     "shortage_index",
 )
 REQUIRED_DATA_KEYS = ("raw", "reference", "processed", "output")
+REQUIRED_SOURCES_KEYS = ("eurostat", "clssi", "cedefop_dir")
+REQUIRED_URL_KEYS = ("url",)
+REQUIRED_PIPELINE_KEYS = (
+    "occupation_codes",
+    "cedefop_country",
+    "cedefop_small_persons",
+    "cedefop_sum_tolerance_thousands",
+    "eurostat_small_thousands",
+    "jump_pct",
+    "http_timeout_seconds",
+    "eurostat_updated",
+    "expected_total",
+)
 PLACEHOLDER_KEYS = ("models", "forecast_scenarios", "shortage_index")
+EXPECTED_OCCUPATION_COUNT = 40
 
 
 class ConfigError(Exception):
@@ -33,9 +49,31 @@ class DataPaths:
 
 
 @dataclass(frozen=True, slots=True)
+class SourceSettings:
+    eurostat_url: str
+    clssi_url: str
+    cedefop_dir: Path
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineSettings:
+    occupation_codes: tuple[str, ...]
+    cedefop_country: str
+    cedefop_small_persons: int
+    cedefop_sum_tolerance_thousands: float
+    eurostat_small_thousands: float
+    jump_pct: float
+    http_timeout_seconds: float
+    eurostat_updated: str
+    expected_total: dict[int, float]
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     seed: int
     data: DataPaths
+    sources: SourceSettings
+    pipeline: PipelineSettings
     models: dict[str, object] | None
     forecast_scenarios: dict[str, object] | None
     shortage_index: dict[str, object] | None
@@ -86,12 +124,16 @@ def load_config(path: Path | None = None) -> Config:
 
     seed = _require_int(loaded["seed"], "seed")
     data = _load_data_paths(loaded["data"], config_path.parent)
+    sources = _load_sources(loaded["sources"], config_path.parent)
+    pipeline = _load_pipeline(loaded["pipeline"])
     placeholders = {
         key: _load_placeholder(loaded[key], key) for key in PLACEHOLDER_KEYS
     }
     return Config(
         seed=seed,
         data=data,
+        sources=sources,
+        pipeline=pipeline,
         models=placeholders["models"],
         forecast_scenarios=placeholders["forecast_scenarios"],
         shortage_index=placeholders["shortage_index"],
@@ -116,6 +158,26 @@ def _require_int(value: object, key: str) -> int:
     return value
 
 
+def _require_number(value: object, key: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: "
+            f"expected number, got {type_name}"
+        )
+    return float(value)
+
+
+def _require_str(value: object, key: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: "
+            f"expected non-empty string, got {type_name}"
+        )
+    return value
+
+
 def _load_data_paths(value: object, base_dir: Path) -> DataPaths:
     if not isinstance(value, dict):
         type_name = type(value).__name__
@@ -136,6 +198,136 @@ def _load_data_paths(value: object, base_dir: Path) -> DataPaths:
         processed=resolved["processed"],
         output=resolved["output"],
     )
+
+
+def _load_sources(value: object, base_dir: Path) -> SourceSettings:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            "Invalid type for configuration key sources: "
+            f"expected mapping, got {type_name}"
+        )
+    _reject_unknown_keys(value, REQUIRED_SOURCES_KEYS, prefix="sources.")
+    for key in REQUIRED_SOURCES_KEYS:
+        if key not in value:
+            raise ConfigError(f"Missing required configuration key: sources.{key}")
+    return SourceSettings(
+        eurostat_url=_load_url(value["eurostat"], "sources.eurostat"),
+        clssi_url=_load_url(value["clssi"], "sources.clssi"),
+        cedefop_dir=_require_path(
+            value["cedefop_dir"], "sources.cedefop_dir", base_dir
+        ),
+    )
+
+
+def _load_url(value: object, key: str) -> str:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: "
+            f"expected mapping, got {type_name}"
+        )
+    _reject_unknown_keys(value, REQUIRED_URL_KEYS, prefix=f"{key}.")
+    if "url" not in value:
+        raise ConfigError(f"Missing required configuration key: {key}.url")
+    return _require_str(value["url"], f"{key}.url")
+
+
+def _load_pipeline(value: object) -> PipelineSettings:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            "Invalid type for configuration key pipeline: "
+            f"expected mapping, got {type_name}"
+        )
+    _reject_unknown_keys(value, REQUIRED_PIPELINE_KEYS, prefix="pipeline.")
+    for key in REQUIRED_PIPELINE_KEYS:
+        if key not in value:
+            raise ConfigError(f"Missing required configuration key: pipeline.{key}")
+    codes = _load_occupation_codes(value["occupation_codes"])
+    expected_total = _load_expected_total(value["expected_total"])
+    return PipelineSettings(
+        occupation_codes=codes,
+        cedefop_country=_require_str(
+            value["cedefop_country"], "pipeline.cedefop_country"
+        ),
+        cedefop_small_persons=_require_int(
+            value["cedefop_small_persons"], "pipeline.cedefop_small_persons"
+        ),
+        cedefop_sum_tolerance_thousands=_require_number(
+            value["cedefop_sum_tolerance_thousands"],
+            "pipeline.cedefop_sum_tolerance_thousands",
+        ),
+        eurostat_small_thousands=_require_number(
+            value["eurostat_small_thousands"], "pipeline.eurostat_small_thousands"
+        ),
+        jump_pct=_require_number(value["jump_pct"], "pipeline.jump_pct"),
+        http_timeout_seconds=_require_number(
+            value["http_timeout_seconds"], "pipeline.http_timeout_seconds"
+        ),
+        eurostat_updated=_require_str(
+            value["eurostat_updated"], "pipeline.eurostat_updated"
+        ),
+        expected_total=expected_total,
+    )
+
+
+def _load_occupation_codes(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        type_name = type(value).__name__
+        raise ConfigError(
+            "Invalid type for configuration key pipeline.occupation_codes: "
+            f"expected list, got {type_name}"
+        )
+    codes: list[str] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, str | int):
+            raise ConfigError(
+                "Invalid type for configuration key pipeline.occupation_codes: "
+                "expected occupation code strings"
+            )
+        codes.append(str(item))
+    if len(codes) != EXPECTED_OCCUPATION_COUNT:
+        raise ConfigError(
+            "Invalid configuration key pipeline.occupation_codes: "
+            f"expected {EXPECTED_OCCUPATION_COUNT} codes, got {len(codes)}"
+        )
+    if len(set(codes)) != len(codes):
+        raise ConfigError(
+            "Invalid configuration key pipeline.occupation_codes: duplicate codes"
+        )
+    return tuple(codes)
+
+
+def _load_expected_total(value: object) -> dict[int, float]:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            "Invalid type for configuration key pipeline.expected_total: "
+            f"expected mapping, got {type_name}"
+        )
+    expected: dict[int, float] = {}
+    for year, total in value.items():
+        if isinstance(year, bool) or not isinstance(year, int | str):
+            raise ConfigError(
+                "Invalid type for configuration key pipeline.expected_total: "
+                "expected year keys"
+            )
+        try:
+            year_int = int(year)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(
+                "Invalid type for configuration key pipeline.expected_total: "
+                "expected year keys"
+            ) from exc
+        expected[year_int] = _require_number(
+            total, f"pipeline.expected_total.{year_int}"
+        )
+    if not expected:
+        raise ConfigError(
+            "Invalid configuration key pipeline.expected_total: expected year values"
+        )
+    return expected
 
 
 def _require_path(value: object, key: str, base_dir: Path) -> Path:

@@ -15,6 +15,66 @@ data:
   processed: data/processed
   output: data/output
 
+sources:
+  eurostat:
+    url: "https://example.test/eurostat.json"
+  clssi:
+    url: "https://example.test/clssi.xlsx"
+  cedefop_dir: data/raw/cedefop
+
+pipeline:
+  occupation_codes:
+    - "11"
+    - "12"
+    - "13"
+    - "14"
+    - "21"
+    - "22"
+    - "23"
+    - "24"
+    - "25"
+    - "26"
+    - "31"
+    - "32"
+    - "33"
+    - "34"
+    - "35"
+    - "41"
+    - "42"
+    - "43"
+    - "44"
+    - "51"
+    - "52"
+    - "53"
+    - "54"
+    - "61"
+    - "62"
+    - "63"
+    - "71"
+    - "72"
+    - "73"
+    - "74"
+    - "75"
+    - "81"
+    - "82"
+    - "83"
+    - "91"
+    - "92"
+    - "93"
+    - "94"
+    - "95"
+    - "96"
+  cedefop_country: Bulgaria
+  cedefop_small_persons: 10000
+  cedefop_sum_tolerance_thousands: 1.0
+  eurostat_small_thousands: 10.0
+  jump_pct: 50
+  http_timeout_seconds: 60
+  eurostat_updated: "2026-12-10"
+  expected_total:
+    2011: 2962.2
+    2025: 2921.1
+
 models: null
 forecast_scenarios: null
 shortage_index: null
@@ -36,6 +96,20 @@ def test_valid_config_loads_required_fields(tmp_path: Path) -> None:
     assert config.data.reference == (tmp_path / "data/reference").resolve()
     assert config.data.processed == (tmp_path / "data/processed").resolve()
     assert config.data.output == (tmp_path / "data/output").resolve()
+    assert config.sources.eurostat_url == "https://example.test/eurostat.json"
+    assert config.sources.clssi_url == "https://example.test/clssi.xlsx"
+    assert config.sources.cedefop_dir == (tmp_path / "data/raw/cedefop").resolve()
+    assert len(config.pipeline.occupation_codes) == 40
+    assert config.pipeline.occupation_codes[0] == "11"
+    assert config.pipeline.cedefop_country == "Bulgaria"
+    assert config.pipeline.cedefop_small_persons == 10000
+    assert config.pipeline.cedefop_sum_tolerance_thousands == 1.0
+    assert config.pipeline.eurostat_small_thousands == 10.0
+    assert config.pipeline.jump_pct == 50
+    assert config.pipeline.http_timeout_seconds == 60
+    assert config.pipeline.eurostat_updated == "2026-12-10"
+    assert config.pipeline.expected_total[2011] == 2962.2
+    assert config.pipeline.expected_total[2025] == 2921.1
     assert config.models is None
     assert config.forecast_scenarios is None
     assert config.shortage_index is None
@@ -48,6 +122,8 @@ def test_repeated_loads_return_identical_settings(tmp_path: Path) -> None:
     assert first == second
     assert first.seed == second.seed
     assert first.data == second.data
+    assert first.sources == second.sources
+    assert first.pipeline == second.pipeline
     assert first.models == second.models
     assert first.forecast_scenarios == second.forecast_scenarios
     assert first.shortage_index == second.shortage_index
@@ -114,6 +190,48 @@ def test_missing_placeholder_key_stops(tmp_path: Path) -> None:
     path = _write_config(tmp_path, content)
     with pytest.raises(ConfigError, match="Missing required configuration key: models"):
         load_config(path)
+
+
+def test_missing_sources_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace(
+        """
+sources:
+  eurostat:
+    url: "https://example.test/eurostat.json"
+  clssi:
+    url: "https://example.test/clssi.xlsx"
+  cedefop_dir: data/raw/cedefop
+""",
+        "",
+    )
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError, match="Missing required configuration key: sources"
+    ):
+        load_config(path)
+
+
+def test_missing_pipeline_stops(tmp_path: Path) -> None:
+    start = content_without_pipeline()
+    path = _write_config(tmp_path, start)
+    with pytest.raises(
+        ConfigError, match="Missing required configuration key: pipeline"
+    ):
+        load_config(path)
+
+
+def content_without_pipeline() -> str:
+    lines = []
+    skipping = False
+    for line in VALID_CONFIG.splitlines(keepends=True):
+        if line.startswith("pipeline:"):
+            skipping = True
+            continue
+        if skipping and line.startswith("models:"):
+            skipping = False
+        if not skipping:
+            lines.append(line)
+    return "".join(lines)
 
 
 def test_unknown_key_stops(tmp_path: Path) -> None:

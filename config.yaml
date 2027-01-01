@@ -6,6 +6,26 @@ data:
   processed: data/processed
   output: data/output
 
+sources:
+  eurostat:
+    url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfsa_egai2d?geo=BG&sex=T&age=Y15-74&format=JSON&lang=EN"
+  clssi:
+    url: "https://www.cedefop.europa.eu/files/2026_cedefop_labour_skills_shortage_index_clssi_dataset.xlsx"
+  cedefop_dir: data/raw/cedefop
+
+pipeline:
+  occupation_codes: ["11", "12", "13", "14", "21", "22", "23", "24", "25", "26", "31", "32", "33", "34", "35", "41", "42", "43", "44", "51", "52", "53", "54", "61", "62", "63", "71", "72", "73", "74", "75", "81", "82", "83", "91", "92", "93", "94", "95", "96"]
+  cedefop_country: Bulgaria
+  cedefop_small_persons: 10000
+  cedefop_sum_tolerance_thousands: 30.0
+  eurostat_small_thousands: 10.0
+  jump_pct: 50
+  http_timeout_seconds: 60
+  eurostat_updated: "2026-12-10"
+  expected_total:
+    2011: 2962.2
+    2025: 2921.1
+
 models: null
 forecast_scenarios: null
 shortage_index: null

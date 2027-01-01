@@ -11,7 +11,7 @@ This file is the v1 roadmap and scope. Remaining phases are delivered with [GitH
 ## Progress
 
 - [x] Phase 0: Scope decisions
-- [ ] Phase 1: Data (week 1, 8 h)
+- [x] Phase 1: Data (week 1, 8 h)
 - [ ] Phase 2: Models and backtest (week 2, 8 h)
 - [ ] Phase 3: Forecast and shortage index (week 3, 8 h)
 - [ ] Phase 4: Public site (week 4, 8 h)
@@ -162,11 +162,11 @@ Source: table `lfsa_egai2d`, annual, thousands of persons.
 https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfsa_egai2d?geo=BG&sex=T&age=Y15-74&format=JSON&lang=EN
 ```
 
-- [ ] Download and save the raw JSON with a download timestamp
-- [ ] Parse JSON-stat: `value` and `status` are sparse maps keyed by the flattened row-major index over `id` and `size`
-- [ ] Keep `TOTAL` and the 40 two-digit codes
-- [ ] Preserve the flags: `b` = break in series, `u` = low reliability
-- [ ] Test: `TOTAL` is 2962.2 in 2011 and 2921.1 in 2025 (Eurostat update of 2026-12-10; later revisions may change this)
+- [x] Download and save the raw JSON with a download timestamp
+- [x] Parse JSON-stat: `value` and `status` are sparse maps keyed by the flattened row-major index over `id` and `size`
+- [x] Keep `TOTAL` and the 40 two-digit codes
+- [x] Preserve the flags: `b` = break in series, `u` = low reliability
+- [x] Test: `TOTAL` is 2962.2 in 2011 and 2921.1 in 2025 (Eurostat update of 2026-12-10; later revisions may change this)
 
 **Known issue:** for `TOTAL`, breaks are flagged in **2011, 2019, 2021 and 2024**. Check whether the individual occupations carry the same flags.
 
@@ -181,47 +181,47 @@ Request steps, terms of use and the list of files are in **Appendix B**.
 - [x] Confirm with `git status` that no Cedefop file is tracked
 
 **Inspect the files**
-- [ ] List sheets, columns, years and country labels for each file in `README.md`
-- [ ] Identify the one Excel file the documentation does not list (it lists 19, the archive has 20)
-- [ ] Compare the occupation codes with Appendix A. The documentation says 41 two-digit occupations in the text but 40 in a footnote, so check whether the extra row is a total or a real group
-- [ ] Check how `Replacement_demand_occupation_detail.xlsx` reports time: one total for a period, five-year blocks or yearly values. The technical report describes a cumulative total over the projection period, given as 2024-35. Record the exact start year, end year and number of years
+- [x] List sheets, columns, years and country labels for each file in `README.md`
+- [x] Identify the one Excel file the documentation does not list (it lists 19, the archive has 20)
+- [x] Compare the occupation codes with Appendix A. The documentation says 41 two-digit occupations in the text but 40 in a footnote, so check whether the extra row is a total or a real group
+- [x] Check how `Replacement_demand_occupation_detail.xlsx` reports time: one total for a period, five-year blocks or yearly values. The technical report describes a cumulative total over the projection period, given as 2024-35. Record the exact start year, end year and number of years
 
 **Extract for Bulgaria**
-- [ ] Read `Employment_occupation_detail.xlsx`, `Replacement_demand_occupation_detail.xlsx` and `Employment_total.xlsx`
-- [ ] Read `Employment_occupation_detail_qualification.xlsx` for the education mix of each occupation
-- [ ] Convert persons to thousands. Cedefop uses **absolute numbers**, Eurostat uses **thousands**
-- [ ] Write `cedefop_occupations.parquet`: `code, year, employed_thousands, is_forecast, flag_small`
-- [ ] Write `cedefop_replacement.parquet`: `code, period_start, period_end, replacement_thousands`
-- [ ] Set `flag_small` for any cell below 10,000 people, as Cedefop advises caution there
-- [ ] Test: occupations sum to the total within a small tolerance (armed forces are excluded and values are rounded)
+- [x] Read `Employment_occupation_detail.xlsx`, `Replacement_demand_occupation_detail.xlsx` and `Employment_total.xlsx`
+- [x] Read `Employment_occupation_detail_qualification.xlsx` for the education mix of each occupation
+- [x] Convert persons to thousands. Cedefop uses **absolute numbers**, Eurostat uses **thousands**
+- [x] Write `cedefop_occupations.parquet`: `code, year, employed_thousands, is_forecast, flag_small`
+- [x] Write `cedefop_replacement.parquet`: `code, period_start, period_end, replacement_thousands`
+- [x] Set `flag_small` for any cell below 10,000 people, as Cedefop advises caution there
+- [x] Test: occupations sum to the total within a small tolerance (armed forces are excluded and values are rounded)
 
 **Rule: never mix Cedefop and Eurostat levels.** Cedefop employment is based on National Accounts (jobs by workplace, may include double jobs and cross-border commuters). Eurostat `lfsa_egai2d` is a survey of residents. Only growth rates and ratios calculated **within one source** may be combined.
 
 ### 1.3b Cedefop Shortage Index (CLSSI)
-- [ ] Download it (separate from the ZIP):
+- [x] Download it (separate from the ZIP):
       https://www.cedefop.europa.eu/files/2026_cedefop_labour_skills_shortage_index_clssi_dataset.xlsx
-- [ ] Check that it covers Bulgaria at 2-digit level and whether the imbalance component is published separately
-- [ ] Extract the score and any components for Bulgaria
+- [x] Check that it covers Bulgaria at 2-digit level and whether the imbalance component is published separately
+- [x] Extract the score and any components for Bulgaria
 
 ### 1.4 Occupation reference table
-- [ ] Create `data/reference/occupations.csv` with columns `code, name_en, name_bg_official, name_bg_simple, major_group, example_professions`
-- [ ] Copy the official Bulgarian names from the НСИ НКПД-2011 publication; do not machine-translate them
-- [ ] Write a short, everyday name for each group
-- [ ] Add 3-6 example professions per group
+- [x] Create `data/reference/occupations.csv` with columns `code, name_en, name_bg_official, name_bg_simple, major_group, example_professions`
+- [x] Copy the official Bulgarian names from the НСИ НКПД-2011 publication; do not machine-translate them
+- [x] Write a short, everyday name for each group
+- [x] Add 3-6 example professions per group
 
 ### 1.5 Processing and exploration
-- [ ] Write `employment.parquet`: `code, year, employed_thousands, flag_break, flag_unreliable`
-- [ ] Calculate each occupation's share of the 40-group sum
-- [ ] Compare the 40-group sum with `TOTAL` and explain the gap (armed forces, no response)
-- [ ] Plot all 40 series with the break years marked
-- [ ] List very small, unreliable or unusually jumpy series
+- [x] Write `employment.parquet`: `code, year, employed_thousands, flag_break, flag_unreliable`
+- [x] Calculate each occupation's share of the 40-group sum
+- [x] Compare the 40-group sum with `TOTAL` and explain the gap (armed forces, no response)
+- [x] Plot all 40 series with the break years marked
+- [x] List very small, unreliable or unusually jumpy series
 
 **Done when**
-- [ ] `uv run lmf download && uv run lmf process` works from a clean checkout
-- [ ] Eurostat: 40 codes x 15 years, with no duplicates or unexplained gaps
-- [ ] Cedefop: employment and replacement demand load for all 40 codes, with the replacement period documented
-- [ ] No Cedefop raw file is in Git
-- [ ] All tests pass
+- [x] `uv run lmf download && uv run lmf process` works from a clean checkout
+- [x] Eurostat: 40 codes x 15 years, with no duplicates or unexplained gaps
+- [x] Cedefop: employment and replacement demand load for all 40 codes, with the replacement period documented
+- [x] No Cedefop raw file is in Git
+- [x] All tests pass
 
 ---
 
