@@ -1,0 +1,11 @@
+seed: 42
+
+data:
+  raw: data/raw
+  reference: data/reference
+  processed: data/processed
+  output: data/output
+
+models: null
+forecast_scenarios: null
+shortage_index: null

@@ -1,0 +1,34 @@
+[project]
+name = "lmf"
+version = "0.1.0"
+description = "Bulgarian labour market forecast pipeline"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "typer",
+    "pyyaml",
+]
+
+[project.scripts]
+lmf = "lmf.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 88
+extend-exclude = [".specify", ".cursor", "specs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]

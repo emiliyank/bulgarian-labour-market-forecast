@@ -148,10 +148,10 @@ Deliver 1.2–1.5 as Spec Kit feature `002-data-pipeline`, after `001-project-se
 - [x] Add `.gitignore`, including `data/raw/cedefop/`
 - [x] Initialize Spec Kit with the Cursor integration
 - [x] Ratify `.specify/memory/constitution.md` from the rules in this file
-- [ ] Create the `uv` project and folder structure
-- [ ] Configure ruff and pytest
-- [ ] Add a typed loader for `config.yaml`
-- [ ] Add the CLI skeleton
+- [x] Create the `uv` project and folder structure
+- [x] Configure ruff and pytest
+- [x] Add a typed loader for `config.yaml`
+- [x] Add the CLI skeleton
 
 Deliver the remaining 1.1 work as Spec Kit feature `001-project-setup`.
 
