@@ -27,15 +27,35 @@ def test_help_lists_pipeline_commands() -> None:
     assert "process" in lowered
     for name in LATER_COMMANDS:
         assert name in lowered
-    assert "not yet available" in lowered
+    assert "not yet available" not in lowered
 
 
 @pytest.mark.parametrize("command", LATER_COMMANDS)
-def test_unimplemented_command_fails(command: str) -> None:
+def test_later_command_help_describes_the_command(command: str) -> None:
+    result = runner.invoke(app, [command, "--help"])
+    assert result.exit_code == 0
+    lowered = result.output.lower()
+    assert command in lowered
+    assert "not yet available" not in lowered
+
+
+@pytest.mark.parametrize("command", LATER_COMMANDS)
+def test_later_command_missing_inputs_fail(
+    command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for folder in (
+        tmp_path / "data" / "raw",
+        tmp_path / "data" / "processed",
+        tmp_path / "data" / "reference",
+        tmp_path / "data" / "output",
+    ):
+        folder.mkdir(parents=True, exist_ok=True)
+    _write_cli_config(tmp_path)
+    monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, [command])
     assert result.exit_code == 1
     combined = f"{result.output}{result.stderr}"
-    assert f"The '{command}' command is not yet available." in combined
+    assert combined.strip()
 
 
 def test_unknown_command_points_to_help() -> None:
@@ -124,8 +144,29 @@ models:
   mase_guard: unavailable
   track_a_chosen: null
   track_b_chosen: null
-forecast_scenarios: null
-shortage_index: null
+forecast_scenarios:
+  origin_year: 2025
+  outlook_years: [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035]
+  scenario_year: 2035
+  n_draws: 40
+  interval_low: 0.10
+  interval_high: 0.90
+  low_annual_gap: 0.005
+  high_annual_gap: 0.005
+  low_assumption: "Low total path uses a 0.5 point yearly downward shift."
+  high_assumption: "High total path uses a 0.5 point yearly upward shift."
+shortage_index:
+  growth_start_year: 2025
+  growth_end_year: 2035
+  replacement_start_year: 2025
+  replacement_end_year: 2035
+  min_components: 2
+  n_confidence_runs: 40
+  confidence_high: 0.80
+  confidence_medium: 0.60
+  openings_rel_tolerance: 0.10
+  survey_path: data/reference/ea_employer_survey_2026.csv
+  education_year: 2023
 """.strip()
         + "\n",
         encoding="utf-8",

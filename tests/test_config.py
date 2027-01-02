@@ -86,8 +86,29 @@ models:
   mase_guard: unavailable
   track_a_chosen: null
   track_b_chosen: null
-forecast_scenarios: null
-shortage_index: null
+forecast_scenarios:
+  origin_year: 2025
+  outlook_years: [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035]
+  scenario_year: 2035
+  n_draws: 40
+  interval_low: 0.10
+  interval_high: 0.90
+  low_annual_gap: 0.005
+  high_annual_gap: 0.005
+  low_assumption: "Low total path uses a 0.5 point yearly downward shift."
+  high_assumption: "High total path uses a 0.5 point yearly upward shift."
+shortage_index:
+  growth_start_year: 2025
+  growth_end_year: 2035
+  replacement_start_year: 2025
+  replacement_end_year: 2035
+  min_components: 2
+  n_confidence_runs: 40
+  confidence_high: 0.80
+  confidence_medium: 0.60
+  openings_rel_tolerance: 0.10
+  survey_path: data/reference/ea_employer_survey_2026.csv
+  education_year: 2023
 """
 
 
@@ -145,8 +166,17 @@ def test_valid_config_loads_required_fields(tmp_path: Path) -> None:
     assert config.models.mase_guard == "unavailable"
     assert config.models.track_a_chosen is None
     assert config.models.track_b_chosen is None
-    assert config.forecast_scenarios is None
-    assert config.shortage_index is None
+    assert config.forecast_scenarios.origin_year == 2025
+    assert config.forecast_scenarios.outlook_years[-1] == 2035
+    assert config.forecast_scenarios.n_draws == 40
+    assert config.forecast_scenarios.interval_low == 0.10
+    assert config.forecast_scenarios.interval_high == 0.90
+    assert config.shortage_index.min_components == 2
+    assert config.shortage_index.n_confidence_runs == 40
+    assert config.shortage_index.education_year == 2023
+    assert config.shortage_index.survey_path == (
+        tmp_path / "data/reference/ea_employer_survey_2026.csv"
+    ).resolve()
 
 
 def test_repeated_loads_return_identical_settings(tmp_path: Path) -> None:
@@ -220,10 +250,61 @@ def test_missing_data_path_stops(tmp_path: Path) -> None:
 
 
 def test_missing_placeholder_key_stops(tmp_path: Path) -> None:
-    content = VALID_CONFIG.replace("forecast_scenarios: null\n", "")
+    start = VALID_CONFIG.find("forecast_scenarios:")
+    end = VALID_CONFIG.find("shortage_index:")
+    content = VALID_CONFIG[:start] + VALID_CONFIG[end:]
     path = _write_config(tmp_path, content)
     with pytest.raises(
         ConfigError, match="Missing required configuration key: forecast_scenarios"
+    ):
+        load_config(path)
+
+
+def test_missing_forecast_inner_key_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace("  n_draws: 40\n", "")
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError,
+        match="Missing required configuration key: forecast_scenarios.n_draws",
+    ):
+        load_config(path)
+
+
+def test_invalid_forecast_draws_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace("  n_draws: 40", "  n_draws: 0")
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError,
+        match="Invalid configuration key forecast_scenarios.n_draws",
+    ):
+        load_config(path)
+
+
+def test_unknown_shortage_key_stops(tmp_path: Path) -> None:
+    content = VALID_CONFIG.replace(
+        "  education_year: 2023\n",
+        "  education_year: 2023\n  extra_shortage: 1\n",
+    )
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError, match="Unknown configuration key: shortage_index.extra_shortage"
+    ):
+        load_config(path)
+
+
+def test_null_forecast_mapping_stops(tmp_path: Path) -> None:
+    start = VALID_CONFIG.find("forecast_scenarios:")
+    end = VALID_CONFIG.find("shortage_index:")
+    content = (
+        VALID_CONFIG[:start] + "forecast_scenarios: null\n" + VALID_CONFIG[end:]
+    )
+    path = _write_config(tmp_path, content)
+    with pytest.raises(
+        ConfigError,
+        match=(
+            "Invalid type for configuration key forecast_scenarios: "
+            "expected mapping, got NoneType"
+        ),
     ):
         load_config(path)
 

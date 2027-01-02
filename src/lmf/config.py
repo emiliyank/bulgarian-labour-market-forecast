@@ -32,8 +32,33 @@ REQUIRED_PIPELINE_KEYS = (
     "eurostat_updated",
     "expected_total",
 )
-PLACEHOLDER_KEYS = ("forecast_scenarios", "shortage_index")
 EXPECTED_OCCUPATION_COUNT = 40
+REQUIRED_FORECAST_KEYS = (
+    "origin_year",
+    "outlook_years",
+    "scenario_year",
+    "n_draws",
+    "interval_low",
+    "interval_high",
+    "low_annual_gap",
+    "high_annual_gap",
+    "low_assumption",
+    "high_assumption",
+)
+REQUIRED_SHORTAGE_KEYS = (
+    "growth_start_year",
+    "growth_end_year",
+    "replacement_start_year",
+    "replacement_end_year",
+    "min_components",
+    "n_confidence_runs",
+    "confidence_high",
+    "confidence_medium",
+    "openings_rel_tolerance",
+    "survey_path",
+    "education_year",
+)
+EXPECTED_OUTLOOK_YEARS = (2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035)
 REQUIRED_MODELS_KEYS = (
     "candidates",
     "damped_phi",
@@ -101,14 +126,43 @@ class ModelSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class ForecastScenarioSettings:
+    origin_year: int
+    outlook_years: tuple[int, ...]
+    scenario_year: int
+    n_draws: int
+    interval_low: float
+    interval_high: float
+    low_annual_gap: float
+    high_annual_gap: float
+    low_assumption: str
+    high_assumption: str
+
+
+@dataclass(frozen=True, slots=True)
+class ShortageIndexSettings:
+    growth_start_year: int
+    growth_end_year: int
+    replacement_start_year: int
+    replacement_end_year: int
+    min_components: int
+    n_confidence_runs: int
+    confidence_high: float
+    confidence_medium: float
+    openings_rel_tolerance: float
+    survey_path: Path
+    education_year: int
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     seed: int
     data: DataPaths
     sources: SourceSettings
     pipeline: PipelineSettings
     models: ModelSettings
-    forecast_scenarios: dict[str, object] | None
-    shortage_index: dict[str, object] | None
+    forecast_scenarios: ForecastScenarioSettings
+    shortage_index: ShortageIndexSettings
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -159,17 +213,18 @@ def load_config(path: Path | None = None) -> Config:
     sources = _load_sources(loaded["sources"], config_path.parent)
     pipeline = _load_pipeline(loaded["pipeline"])
     models = _load_models(loaded["models"])
-    placeholders = {
-        key: _load_placeholder(loaded[key], key) for key in PLACEHOLDER_KEYS
-    }
+    forecast_scenarios = _load_forecast_scenarios(loaded["forecast_scenarios"])
+    shortage_index = _load_shortage_index(
+        loaded["shortage_index"], config_path.parent
+    )
     return Config(
         seed=seed,
         data=data,
         sources=sources,
         pipeline=pipeline,
         models=models,
-        forecast_scenarios=placeholders["forecast_scenarios"],
-        shortage_index=placeholders["shortage_index"],
+        forecast_scenarios=forecast_scenarios,
+        shortage_index=shortage_index,
     )
 
 
@@ -376,15 +431,158 @@ def _require_path(value: object, key: str, base_dir: Path) -> Path:
     return path
 
 
-def _load_placeholder(value: object, key: str) -> dict[str, object] | None:
-    if value is None:
-        return None
-    if isinstance(value, dict):
-        return value
-    type_name = type(value).__name__
-    raise ConfigError(
-        f"Invalid type for configuration key {key}: "
-        f"expected mapping or null, got {type_name}"
+def _require_mapping(value: object, key: str) -> dict[Any, Any]:
+    if not isinstance(value, dict):
+        type_name = type(value).__name__
+        raise ConfigError(
+            f"Invalid type for configuration key {key}: "
+            f"expected mapping, got {type_name}"
+        )
+    return value
+
+
+def _load_forecast_scenarios(value: object) -> ForecastScenarioSettings:
+    mapping = _require_mapping(value, "forecast_scenarios")
+    _reject_unknown_keys(mapping, REQUIRED_FORECAST_KEYS, prefix="forecast_scenarios.")
+    for key in REQUIRED_FORECAST_KEYS:
+        if key not in mapping:
+            raise ConfigError(
+                f"Missing required configuration key: forecast_scenarios.{key}"
+            )
+    origin_year = _require_int(
+        mapping["origin_year"], "forecast_scenarios.origin_year"
+    )
+    if origin_year != 2025:
+        raise ConfigError(
+            "Invalid configuration key forecast_scenarios.origin_year: expected 2025"
+        )
+    outlook_years = _load_exact_int_list(
+        mapping["outlook_years"],
+        "forecast_scenarios.outlook_years",
+        EXPECTED_OUTLOOK_YEARS,
+    )
+    scenario_year = _require_int(
+        mapping["scenario_year"], "forecast_scenarios.scenario_year"
+    )
+    if scenario_year != 2035:
+        raise ConfigError(
+            "Invalid configuration key forecast_scenarios.scenario_year: expected 2035"
+        )
+    n_draws = _require_int(mapping["n_draws"], "forecast_scenarios.n_draws")
+    if n_draws <= 0:
+        raise ConfigError(
+            "Invalid configuration key forecast_scenarios.n_draws: "
+            "expected a positive integer"
+        )
+    interval_low = _require_number(
+        mapping["interval_low"], "forecast_scenarios.interval_low"
+    )
+    interval_high = _require_number(
+        mapping["interval_high"], "forecast_scenarios.interval_high"
+    )
+    if not 0 < interval_low < interval_high < 1:
+        raise ConfigError(
+            "Invalid configuration key forecast_scenarios.interval_low: "
+            "expected 0 < interval_low < interval_high < 1"
+        )
+    low_annual_gap = _require_number(
+        mapping["low_annual_gap"], "forecast_scenarios.low_annual_gap"
+    )
+    high_annual_gap = _require_number(
+        mapping["high_annual_gap"], "forecast_scenarios.high_annual_gap"
+    )
+    if low_annual_gap <= 0 or high_annual_gap <= 0:
+        raise ConfigError(
+            "Invalid configuration key forecast_scenarios.low_annual_gap: "
+            "expected positive annual gaps"
+        )
+    return ForecastScenarioSettings(
+        origin_year=origin_year,
+        outlook_years=outlook_years,
+        scenario_year=scenario_year,
+        n_draws=n_draws,
+        interval_low=interval_low,
+        interval_high=interval_high,
+        low_annual_gap=low_annual_gap,
+        high_annual_gap=high_annual_gap,
+        low_assumption=_require_str(
+            mapping["low_assumption"], "forecast_scenarios.low_assumption"
+        ),
+        high_assumption=_require_str(
+            mapping["high_assumption"], "forecast_scenarios.high_assumption"
+        ),
+    )
+
+
+def _load_shortage_index(value: object, base_dir: Path) -> ShortageIndexSettings:
+    mapping = _require_mapping(value, "shortage_index")
+    _reject_unknown_keys(mapping, REQUIRED_SHORTAGE_KEYS, prefix="shortage_index.")
+    for key in REQUIRED_SHORTAGE_KEYS:
+        if key not in mapping:
+            raise ConfigError(
+                f"Missing required configuration key: shortage_index.{key}"
+            )
+    min_components = _require_int(
+        mapping["min_components"], "shortage_index.min_components"
+    )
+    if min_components < 2:
+        raise ConfigError(
+            "Invalid configuration key shortage_index.min_components: "
+            "expected an integer of at least 2"
+        )
+    n_confidence_runs = _require_int(
+        mapping["n_confidence_runs"], "shortage_index.n_confidence_runs"
+    )
+    if n_confidence_runs <= 0:
+        raise ConfigError(
+            "Invalid configuration key shortage_index.n_confidence_runs: "
+            "expected a positive integer"
+        )
+    confidence_high = _require_number(
+        mapping["confidence_high"], "shortage_index.confidence_high"
+    )
+    confidence_medium = _require_number(
+        mapping["confidence_medium"], "shortage_index.confidence_medium"
+    )
+    if not 0 < confidence_medium < confidence_high <= 1:
+        raise ConfigError(
+            "Invalid configuration key shortage_index.confidence_high: "
+            "expected 0 < confidence_medium < confidence_high <= 1"
+        )
+    openings_rel_tolerance = _require_number(
+        mapping["openings_rel_tolerance"],
+        "shortage_index.openings_rel_tolerance",
+    )
+    if openings_rel_tolerance <= 0:
+        raise ConfigError(
+            "Invalid configuration key shortage_index.openings_rel_tolerance: "
+            "expected a positive number"
+        )
+    return ShortageIndexSettings(
+        growth_start_year=_require_int(
+            mapping["growth_start_year"], "shortage_index.growth_start_year"
+        ),
+        growth_end_year=_require_int(
+            mapping["growth_end_year"], "shortage_index.growth_end_year"
+        ),
+        replacement_start_year=_require_int(
+            mapping["replacement_start_year"],
+            "shortage_index.replacement_start_year",
+        ),
+        replacement_end_year=_require_int(
+            mapping["replacement_end_year"], "shortage_index.replacement_end_year"
+        ),
+        min_components=min_components,
+        n_confidence_runs=n_confidence_runs,
+        confidence_high=confidence_high,
+        confidence_medium=confidence_medium,
+        openings_rel_tolerance=openings_rel_tolerance,
+        survey_path=_require_path(
+            mapping["survey_path"], "shortage_index.survey_path", base_dir
+        ),
+        education_year=_require_int(
+            mapping["education_year"], "shortage_index.education_year"
+        ),
     )
 
 

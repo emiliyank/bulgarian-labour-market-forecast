@@ -13,7 +13,7 @@ This file is the v1 roadmap and scope. Remaining phases are delivered with [GitH
 - [x] Phase 0: Scope decisions
 - [x] Phase 1: Data (week 1, 8 h)
 - [ ] Phase 2: Models and backtest (week 2, 8 h)
-- [ ] Phase 3: Forecast and shortage index (week 3, 8 h)
+- [x] Phase 3: Forecast and shortage index (week 3, 8 h)
 - [ ] Phase 4: Public site (week 4, 8 h)
 
 ---
@@ -298,18 +298,18 @@ For each track:
 Deliver this phase as Spec Kit feature `004-forecast-index`.
 
 ### 3.1 Employment forecast
-- [ ] Forecast Track A shares for the 39 groups, 2026 to 2035, from official 39-group history through 2025
-- [ ] Forecast Track B shares for all 40 groups, 2026 to 2035, from the labeled filled `OC63` history through 2025
-- [ ] Build the total employment baseline: apply the 2025-2035 growth rate from `Employment_total.xlsx` to the 2025 Eurostat total (growth rate only, never the level)
-- [ ] Add low and high total scenarios, with their assumptions in `config.yaml`
-- [ ] Keep official Eurostat `OC63` gaps empty in the published official history; show Track B filled history only as filled
+- [x] Forecast Track A shares for the 39 groups, 2026 to 2035, from official 39-group history through 2025
+- [x] Forecast Track B shares for all 40 groups, 2026 to 2035, from the labeled filled `OC63` history through 2025
+- [x] Build the total employment baseline: apply the 2025-2035 growth rate from `Employment_total.xlsx` to the 2025 Eurostat total (growth rate only, never the level)
+- [x] Add low and high total scenarios, with their assumptions in `config.yaml`
+- [x] Keep official Eurostat `OC63` gaps empty in the published official history; show Track B filled history only as filled
 
 ### 3.2 Uncertainty
-- [ ] Build 80% ranges separately for each track by resampling that track's backtest errors of log shares, by horizon
-- [ ] Beyond 5 years, scale the 5-year errors by `sqrt(h / 5)`
-- [ ] Rescale Track A shares to sum to 1, and Track B shares to sum to 1, in every draw
-- [ ] Check how often the 80% range contained the actual value for horizons 1 to 5, holding out the origin being tested
-- [ ] Label 2035 as a **scenario**: the data cannot validate a 10-year horizon
+- [x] Build 80% ranges separately for each track by resampling that track's backtest errors of log shares, by horizon
+- [x] Beyond 5 years, scale the 5-year errors by `sqrt(h / 5)`
+- [x] Rescale Track A shares to sum to 1, and Track B shares to sum to 1, in every draw
+- [x] Check how often the 80% range contained the actual value for horizons 1 to 5, holding out the origin being tested
+- [x] Label 2035 as a **scenario**: the data cannot validate a 10-year horizon
 
 ### 3.3 Shortage index
 
@@ -319,32 +319,32 @@ Deliver this phase as Spec Kit feature `004-forecast-index`.
 | Replacement | Average yearly replacement demand / average employment | Cedefop for **both** numbers |
 | Imbalance | Qualification mismatch | Cedefop CLSSI component, if published separately |
 
-- [ ] Calculate the replacement rate: `(replacement total / years in period) / mean Cedefop employment over the same period`. If the file turns out to hold yearly values, do not divide by the years again
-- [ ] Calculate job openings per occupation: `employment change + replacement demand`, same source and period
-- [ ] Test the calculation: sum it to 1-digit groups and compare with `Job_openings_occupation.xlsx`
-- [ ] Convert each component to a 0-1 percentile rank within each track: across the 39 Track A groups, and across the 40 Track B groups. Higher means more shortage pressure. `OC63` appears only in Track B
-- [ ] Calculate the index as the equally weighted mean of the available components
-- [ ] Require at least two components; otherwise show "недостатъчно данни"
-- [ ] Label by thirds: low, medium, high
-- [ ] Describe the label as **relative to other occupations**, not as an absolute shortage
+- [x] Calculate the replacement rate: `(replacement total / years in period) / mean Cedefop employment over the same period`. If the file turns out to hold yearly values, do not divide by the years again
+- [x] Calculate job openings per occupation: `employment change + replacement demand`, same source and period
+- [x] Test the calculation: sum it to 1-digit groups and compare with `Job_openings_occupation.xlsx`
+- [x] Convert each component to a 0-1 percentile rank within each track: across the 39 Track A groups, and across the 40 Track B groups. Higher means more shortage pressure. `OC63` appears only in Track B
+- [x] Calculate the index as the equally weighted mean of the available components
+- [x] Require at least two components; otherwise show "недостатъчно данни"
+- [x] Label by thirds: low, medium, high
+- [x] Describe the label as **relative to other occupations**, not as an absolute shortage
 
 ### 3.4 Confidence
-- [ ] Recalculate the label 1,000 times with random weights and random forecast draws
-- [ ] Confidence = share of runs that give the same label: high at 80% or more, medium at 60-79%, low below 60%
-- [ ] Force low confidence for occupations with unreliable Eurostat data or fewer than 10,000 people in either source
-- [ ] Force low confidence for Track B `OC63` in every year whose employment was filled rather than published
+- [x] Recalculate the label 1,000 times with random weights and random forecast draws
+- [x] Confidence = share of runs that give the same label: high at 80% or more, medium at 60-79%, low below 60%
+- [x] Force low confidence for occupations with unreliable Eurostat data or fewer than 10,000 people in either source
+- [x] Force low confidence for Track B `OC63` in every year whose employment was filled rather than published
 
 ### 3.5 Sanity checks
-- [ ] Compare 2025-2035 **growth rates** with `Employment_occupation_detail.xlsx` and explain the 5 largest differences
-- [ ] Compare the index with the overall CLSSI score. This is **not independent validation**, because the two share inputs
-- [ ] Compare the top 10 with the Employment Agency's 2026 employer survey
-- [ ] Review all Track A and Track B labels by hand. Fix data or method errors, never individual results
+- [x] Compare 2025-2035 **growth rates** with `Employment_occupation_detail.xlsx` and explain the 5 largest differences
+- [x] Compare the index with the overall CLSSI score. This is **not independent validation**, because the two share inputs
+- [x] Compare the top 10 with the Employment Agency's 2026 employer survey
+- [x] Review all Track A and Track B labels by hand. Fix data or method errors, never individual results
 
 **Done when**
-- [ ] `uv run lmf forecast && uv run lmf index && uv run lmf export` works
-- [ ] Track A shares sum to 1 in every year, and Track B shares sum to 1 in every year
-- [ ] Official history still leaves missing `OC63` empty
-- [ ] Two runs with the same seed give identical output
+- [x] `uv run lmf forecast && uv run lmf index && uv run lmf export` works
+- [x] Track A shares sum to 1 in every year, and Track B shares sum to 1 in every year
+- [x] Official history still leaves missing `OC63` empty
+- [x] Two runs with the same seed give identical output
 
 ### Output format
 One file, `data/output/forecast_v1.json`. The values below only show the structure.

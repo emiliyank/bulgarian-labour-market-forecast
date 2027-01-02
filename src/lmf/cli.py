@@ -10,6 +10,8 @@ import typer
 from lmf.backtest import run_backtest
 from lmf.config import ConfigError, load_config
 from lmf.errors import PipelineError
+from lmf.export import run_export
+from lmf.forecast import run_forecast
 from lmf.processing import (
     calculate_shares,
     load_occupation_reference,
@@ -18,6 +20,7 @@ from lmf.processing import (
     process_eurostat,
     write_exploration,
 )
+from lmf.shortage import run_index
 from lmf.sources.cedefop import download_clssi, find_clssi_raw
 from lmf.sources.eurostat import EUROSTAT_RAW_NAME, download_eurostat
 
@@ -36,11 +39,6 @@ COMMANDS = (
     "index",
     "export",
 )
-
-
-def _not_yet_available(command: str) -> None:
-    typer.echo(f"The '{command}' command is not yet available.", err=True)
-    raise typer.Exit(code=1)
 
 
 def _fail(message: str) -> None:
@@ -133,16 +131,44 @@ def backtest() -> None:
     typer.echo("Backtest complete.")
 
 
-@app.command(help="Build the employment forecast. Not yet available.")
+@app.command(
+    help=(
+        "Build two-track employment outlooks, 80% ranges, and coverage results."
+    )
+)
 def forecast() -> None:
-    _not_yet_available("forecast")
+    try:
+        config_path = Path("config.yaml")
+        config = load_config(config_path)
+        run_forecast(
+            config,
+            config_path=config_path,
+            readme_path=Path("README.md"),
+        )
+    except (ConfigError, PipelineError) as exc:
+        _fail(str(exc))
+    typer.echo("Forecast complete.")
 
 
-@app.command(help="Calculate the shortage index. Not yet available.")
+@app.command(
+    help=(
+        "Calculate the relative shortage index, confidence, and sanity-check notes."
+    )
+)
 def index() -> None:
-    _not_yet_available("index")
+    try:
+        config = load_config()
+        run_index(config)
+    except (ConfigError, PipelineError) as exc:
+        _fail(str(exc))
+    typer.echo("Index complete.")
 
 
-@app.command(help="Export forecast JSON. Not yet available.")
+@app.command(help="Export the versioned public forecast JSON file.")
 def export() -> None:
-    _not_yet_available("export")
+    try:
+        config = load_config()
+        run_export(config)
+    except (ConfigError, PipelineError) as exc:
+        _fail(str(exc))
+    typer.echo("Export complete.")

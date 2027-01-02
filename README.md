@@ -148,3 +148,26 @@ Track B break-year sensitivity stopped because too few scored horizons 3 to 5 ca
 - 2024: total jump 0.0005; Track A share jump 0.1023 (shares larger or equal); Track B share jump 0.0997 (shares larger or equal).
 The jump check records whether year-to-year jumps at break years are larger in national totals than in shares.
 <!-- lmf-model-choice-end -->
+
+## Forecast, index, and export
+
+These commands are for the maintainer. Run them from the repository root after `backtest` has written track histories and backtest cases. `index` also needs the processed Cedefop tables and the private `Job_openings_occupation.xlsx` workbook.
+
+```powershell
+uv run lmf forecast
+uv run lmf index
+uv run lmf export
+```
+
+`forecast` builds Track A and Track B occupation outlooks for 2026–2035. Track A uses the chosen average share model. Track B uses average, the same model Track A chose. Track B had no scored horizons 3 to 5, and that assignment is not a Track B backtest win. Each track multiplies its forecast shares by that track's own 2025 employment sum, grown with the Cedefop national growth rate. Occupation outlooks are not multiplied by the Eurostat national total. Every published outlook number, including labeled low and high scenario mids, has an 80% range. Official missing `OC63` values stay empty.
+
+`index` calculates a relative shortage index on each track from percent employment change, the Cedefop replacement rate, and the published CLSSI imbalance component when it exists. Absolute employment change is stored and is not ranked. Labels are relative to other occupations on the same track. Confidence is forced to low for unreliable or small series and for Track B `OC63`. If the Employment Agency survey list is missing, only that comparison stops and is recorded.
+
+`export` writes `data/output/forecast_v1.json` for the later site. The file omits `63` from Track A, includes `63` on Track B with filled history marked as filled, and contains derived Bulgaria results only.
+
+<!-- lmf-forecast-start -->
+## Forecast assignment
+
+Track B uses average. Track B had no scored horizons 3 to 5. Average was assigned because it is the model Track A chose, not because Track B won a horizons 3 to 5 comparison. Official missing `OC63` values stay empty.
+Track B coverage for scored horizon(s) 1, 2 is unavailable because hold-out left no remaining origin errors. Track A errors were not borrowed.
+<!-- lmf-forecast-end -->
